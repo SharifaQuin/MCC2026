@@ -1,4 +1,5 @@
 import type { PayrollAdjustmentView, PayrollJobLineView, PayrollReportTotals } from "@/lib/payroll";
+import { t, type Language } from "@/lib/i18n";
 
 function money(n: number) {
   return `$${n.toFixed(2)}`;
@@ -16,11 +17,14 @@ export default function PayrollBreakdown({
   reportTotals,
   jobLines,
   adjustments,
+  language,
 }: {
   reportTotals: PayrollReportTotals | null;
   jobLines: PayrollJobLineView[];
   adjustments: PayrollAdjustmentView[];
+  language: Language;
 }) {
+  const labels = t(language);
   if (!reportTotals) return null;
 
   const adjustmentsByType = new Map<string, number>();
@@ -37,34 +41,34 @@ export default function PayrollBreakdown({
     <div className="mt-4 space-y-4">
       <div className="grid grid-cols-2 gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
         <div>
-          <dt className="text-xs text-neutral-400">Payout</dt>
+          <dt className="text-xs text-neutral-400">{labels.payrollPayout}</dt>
           <dd className="font-medium">{money(reportTotals.totalPayout)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-neutral-400">Jobs</dt>
+          <dt className="text-xs text-neutral-400">{labels.payrollJobs}</dt>
           <dd className="font-medium">{money(reportTotals.jobsPayout)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-neutral-400">Adjustments</dt>
+          <dt className="text-xs text-neutral-400">{labels.payrollAdjustments}</dt>
           <dd className="font-medium">{money(reportTotals.adjustmentsPayout)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-neutral-400">Time</dt>
+          <dt className="text-xs text-neutral-400">{labels.payrollTime}</dt>
           <dd className="font-medium">
             {reportTotals.totalHours.toFixed(2)}h
             {travelHours > 0 && (
               <span className="ml-1 font-normal text-neutral-400">
-                + {travelHours.toFixed(2)}h travel = {(reportTotals.totalHours + travelHours).toFixed(2)}h reg
+                + {travelHours.toFixed(2)}h {labels.payrollTravelSuffix} = {(reportTotals.totalHours + travelHours).toFixed(2)}h {labels.payrollRegSuffix}
               </span>
             )}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-neutral-400">Avg Pay/Hr</dt>
+          <dt className="text-xs text-neutral-400">{labels.payrollAvgPayPerHour}</dt>
           <dd className="font-medium">{money(reportTotals.avgPayPerHour)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-neutral-400">Estimated Time</dt>
+          <dt className="text-xs text-neutral-400">{labels.payrollEstimatedTime}</dt>
           <dd className="font-medium">{reportTotals.estimatedHours.toFixed(2)}h</dd>
         </div>
       </div>
@@ -82,19 +86,19 @@ export default function PayrollBreakdown({
 
       {jobLines.length > 0 && (
         <div>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">Jobs</h3>
+          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">{labels.payrollJobs}</h3>
           <div className="overflow-x-auto rounded-lg border border-neutral-200">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-neutral-50 text-neutral-500">
                 <tr>
-                  <th className="px-3 py-2">Customer</th>
-                  <th className="px-3 py-2">Service</th>
-                  <th className="px-3 py-2">Date</th>
-                  <th className="px-3 py-2">Clock In</th>
-                  <th className="px-3 py-2">Clock Out</th>
-                  <th className="px-3 py-2">Actual</th>
-                  <th className="px-3 py-2">Service Time</th>
-                  <th className="px-3 py-2">Payout</th>
+                  <th className="px-3 py-2">{labels.payrollTableCustomer}</th>
+                  <th className="px-3 py-2">{labels.payrollTableService}</th>
+                  <th className="px-3 py-2">{labels.payrollTableDate}</th>
+                  <th className="px-3 py-2">{labels.payrollTableClockIn}</th>
+                  <th className="px-3 py-2">{labels.payrollTableClockOut}</th>
+                  <th className="px-3 py-2">{labels.payrollTableActual}</th>
+                  <th className="px-3 py-2">{labels.payrollTableServiceTime}</th>
+                  <th className="px-3 py-2">{labels.payrollPayout}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -119,17 +123,17 @@ export default function PayrollBreakdown({
       {adjustments.length > 0 && (
         <div>
           <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">
-            Adjustments (bonuses, mileage, tips, travel time)
+            {labels.payrollAdjustmentsSectionHeading}
           </h3>
           <div className="overflow-x-auto rounded-lg border border-neutral-200">
             <table className="w-full min-w-[480px] text-left text-xs">
               <thead className="bg-neutral-50 text-neutral-500">
                 <tr>
-                  <th className="px-3 py-2">Type</th>
-                  <th className="px-3 py-2">Description</th>
-                  <th className="px-3 py-2">Date</th>
-                  <th className="px-3 py-2">Amount</th>
-                  <th className="px-3 py-2">Hours</th>
+                  <th className="px-3 py-2">{labels.payrollTableType}</th>
+                  <th className="px-3 py-2">{labels.payrollTableDescription}</th>
+                  <th className="px-3 py-2">{labels.payrollTableDate}</th>
+                  <th className="px-3 py-2">{labels.payrollTableAmount}</th>
+                  <th className="px-3 py-2">{labels.payrollTableHours}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">

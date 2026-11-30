@@ -414,6 +414,7 @@ function Row({ payPeriodId, row }: { payPeriodId: string; row: PayrollEmployeeRo
           reportTotals={entry.reportTotals}
           jobLines={entry.jobLines}
           adjustments={entry.adjustments}
+          language="EN"
         />
       )}
 
