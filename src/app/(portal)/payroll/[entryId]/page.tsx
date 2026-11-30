@@ -4,7 +4,16 @@ import { getSession } from "@/lib/session";
 import { getPayrollEntryDetail } from "@/lib/payroll";
 import { signPayrollEntryAction, disputePayrollEntryAction } from "@/app/actions/payroll";
 import PayrollBreakdown from "@/components/PayrollBreakdown";
-import { t } from "@/lib/i18n";
+import { t, type Language } from "@/lib/i18n";
+
+// Always an explicit locale tag + explicit numeric/short options — never the
+// bare no-args toLocaleDateString(), which renders in the server's own
+// default locale regardless of the viewer's language and (depending on
+// style) can mix in locale-specific connector words between two dates.
+function formatDate(date: Date, language: Language) {
+  const locale = language === "ES" ? "es-ES" : "en-US";
+  return date.toLocaleDateString(locale, { month: "short", day: "2-digit", year: "numeric" });
+}
 
 export default async function PayrollEntryPage({ params }: { params: { entryId: string } }) {
   const session = await getSession();
@@ -24,7 +33,7 @@ export default async function PayrollEntryPage({ params }: { params: { entryId: 
       </Link>
       <h1 className="mb-1 text-2xl font-semibold">{entry.payPeriodLabel}</h1>
       <p className="mb-6 text-sm text-neutral-500">
-        {new Date(entry.startDate).toLocaleDateString()} – {new Date(entry.endDate).toLocaleDateString()}
+        {formatDate(new Date(entry.startDate), session.language)} – {formatDate(new Date(entry.endDate), session.language)}
       </p>
 
       <div className="rounded-lg border border-neutral-200 bg-white p-6">
@@ -88,7 +97,7 @@ export default async function PayrollEntryPage({ params }: { params: { entryId: 
             <div>
               <dt className="text-xs text-green-700">{labels.payrollAuthorizedDate}</dt>
               <dd className="font-medium">
-                {entry.signedAt ? new Date(entry.signedAt).toLocaleDateString() : "—"}
+                {entry.signedAt ? formatDate(new Date(entry.signedAt), session.language) : "—"}
               </dd>
             </div>
           </dl>

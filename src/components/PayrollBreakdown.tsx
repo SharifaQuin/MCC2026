@@ -5,9 +5,10 @@ function money(n: number) {
   return `$${n.toFixed(2)}`;
 }
 
-function formatDate(iso: string | null) {
+function formatDate(iso: string | null, language: Language) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "2-digit" });
+  const locale = language === "ES" ? "es-ES" : "en-US";
+  return new Date(iso).toLocaleDateString(locale, { weekday: "short", month: "short", day: "2-digit" });
 }
 
 // Renders nothing for entries that were entered manually or imported from a
@@ -106,7 +107,7 @@ export default function PayrollBreakdown({
                   <tr key={j.id}>
                     <td className="px-3 py-2 font-medium text-neutral-800">{j.customer}</td>
                     <td className="px-3 py-2 text-neutral-600">{j.serviceType}</td>
-                    <td className="px-3 py-2 text-neutral-600">{formatDate(j.performedDate)}</td>
+                    <td className="px-3 py-2 text-neutral-600">{formatDate(j.performedDate, language)}</td>
                     <td className="px-3 py-2 text-neutral-600">{j.clockIn}</td>
                     <td className="px-3 py-2 text-neutral-600">{j.clockOut}</td>
                     <td className="px-3 py-2 text-neutral-600">{j.actualTimeHours.toFixed(2)}h</td>
@@ -141,7 +142,7 @@ export default function PayrollBreakdown({
                   <tr key={a.id}>
                     <td className="px-3 py-2 font-medium text-neutral-800">{a.type}</td>
                     <td className="px-3 py-2 text-neutral-600">{a.description}</td>
-                    <td className="px-3 py-2 text-neutral-600">{formatDate(a.date)}</td>
+                    <td className="px-3 py-2 text-neutral-600">{formatDate(a.date, language)}</td>
                     <td className="px-3 py-2 text-neutral-600">{money(a.amount)}</td>
                     <td className="px-3 py-2 text-neutral-600">{a.hours !== 0 ? `${a.hours.toFixed(2)}h` : "—"}</td>
                   </tr>
