@@ -7,6 +7,7 @@ import { hasTrainingContentEditAccess } from "@/lib/trainingContentAccess";
 import { stopActingAs, ROLE_LABELS } from "@/lib/impersonation";
 import { getTrainingExperienceVersion } from "@/lib/rookieJourney";
 import { buildNavGroups } from "@/lib/navigation";
+import { getPendingTimeOffCount } from "@/lib/timeOff";
 import Sidebar from "@/components/nav/Sidebar";
 import MobileNav from "@/components/nav/MobileNav";
 import BottomNav from "@/components/nav/BottomNav";
@@ -58,6 +59,7 @@ export default async function PortalLayout({ children }: { children: React.React
   // invalidation needed beyond the status write itself.
   const openProblemReportCount =
     session.role === "ADMIN" ? await prisma.problemReport.count({ where: { status: "OPEN" } }) : 0;
+  const pendingTimeOffCount = await getPendingTimeOffCount(session);
   const canEditTrainingContent = await hasTrainingContentEditAccess(session.sub);
 
   // Trainer/Service Manager-facing screens have no Spanish content, so the
@@ -73,6 +75,7 @@ export default async function PortalLayout({ children }: { children: React.React
     grantedAreas,
     pendingApprovalCount,
     openProblemReportCount,
+    pendingTimeOffCount,
     canEditTrainingContent,
   });
 
