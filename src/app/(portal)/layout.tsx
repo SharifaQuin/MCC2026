@@ -8,6 +8,7 @@ import { stopActingAs, ROLE_LABELS } from "@/lib/impersonation";
 import { getTrainingExperienceVersion } from "@/lib/rookieJourney";
 import { buildNavGroups } from "@/lib/navigation";
 import { getPendingTimeOffCount } from "@/lib/timeOff";
+import { getOpenRequestsSummary } from "@/lib/rescheduleRequests";
 import Sidebar from "@/components/nav/Sidebar";
 import MobileNav from "@/components/nav/MobileNav";
 import BottomNav from "@/components/nav/BottomNav";
@@ -60,6 +61,15 @@ export default async function PortalLayout({ children }: { children: React.React
   const openProblemReportCount =
     session.role === "ADMIN" ? await prisma.problemReport.count({ where: { status: "OPEN" } }) : 0;
   const pendingTimeOffCount = await getPendingTimeOffCount(session);
+  // Same gate navigation.ts itself computes for the Reschedule Requests
+  // link (Admin always; Service Manager only once granted Sales) — only
+  // queried for a role that could ever see the link, never a new access
+  // grant of its own.
+  const canOpenSalesDeptPages = departments.some((d) => d.department === "SALES");
+  const openRescheduleCount =
+    (session.role === "ADMIN" || session.role === "SERVICE_MANAGER") && canOpenSalesDeptPages
+      ? (await getOpenRequestsSummary()).count
+      : 0;
   const canEditTrainingContent = await hasTrainingContentEditAccess(session.sub);
 
   // Trainer/Service Manager-facing screens have no Spanish content, so the
@@ -76,6 +86,7 @@ export default async function PortalLayout({ children }: { children: React.React
     pendingApprovalCount,
     openProblemReportCount,
     pendingTimeOffCount,
+    openRescheduleCount,
     canEditTrainingContent,
   });
 
