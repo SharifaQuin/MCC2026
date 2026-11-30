@@ -12,6 +12,7 @@
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 import { getTrueActorId } from "@/lib/impersonation";
+import { t } from "@/lib/i18n";
 import type { TimeOffRequest } from "@prisma/client";
 
 export interface ActionResult {
@@ -55,7 +56,7 @@ async function requireOwnerAccess(session: SessionPayload | null): Promise<Sessi
 // assertOwnerSession in src/lib/problemReports.ts). An employee can never
 // approve or decline a request, including their own.
 function assertOwnerSession(session: SessionPayload): ActionResult | null {
-  if (session.role !== "ADMIN") return { ok: false, error: "Not authorized." };
+  if (session.role !== "ADMIN") return { ok: false, error: t(session.language).timeOffNotAuthorized };
   return null;
 }
 
@@ -72,11 +73,12 @@ export async function submitTimeOffRequest(
   endDateRaw: string,
   noteRaw: string
 ): Promise<ActionResult> {
+  const labels = t(session.language);
   const startDate = parsePlainDate(startDateRaw);
   const endDate = parsePlainDate(endDateRaw);
-  if (!startDate || !endDate) return { ok: false, error: "Please choose a start and end date." };
+  if (!startDate || !endDate) return { ok: false, error: labels.timeOffPickDatesError };
   if (endDate.getTime() < startDate.getTime()) {
-    return { ok: false, error: "End date can't be before the start date." };
+    return { ok: false, error: labels.timeOffEndBeforeStartError };
   }
 
   await prisma.timeOffRequest.create({
@@ -116,7 +118,7 @@ export async function cancelTimeOffRequest(session: SessionPayload, requestId: s
     where: { id: requestId, employeeId: actorId, status: "PENDING" },
     data: { status: "CANCELLED", decidedById: actorId, decidedAt: new Date() },
   });
-  if (updated.count === 0) return { ok: false, error: "Unable to cancel this request." };
+  if (updated.count === 0) return { ok: false, error: t(session.language).timeOffCancelError };
   return { ok: true };
 }
 
@@ -163,7 +165,7 @@ export async function decideTimeOffRequest(
     data: { status: decision, decidedById: getTrueActorId(session), decidedAt: new Date() },
   });
   if (updated.count === 0) {
-    return { ok: false, error: "This request isn't pending anymore — it may have already been decided." };
+    return { ok: false, error: t(session.language).timeOffDecideError };
   }
   return { ok: true };
 }
