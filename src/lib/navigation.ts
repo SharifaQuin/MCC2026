@@ -57,6 +57,7 @@ export function buildNavGroups({
   pendingApprovalCount,
   openProblemReportCount,
   pendingTimeOffCount,
+  openRescheduleCount,
   canEditTrainingContent,
 }: {
   role: Role;
@@ -72,6 +73,7 @@ export function buildNavGroups({
   pendingApprovalCount?: number;
   openProblemReportCount?: number;
   pendingTimeOffCount?: number;
+  openRescheduleCount?: number;
   // Settable for any role via the Permissions screen (see
   // src/lib/trainingContentAccess.ts) — independent of every role-specific
   // group above, since a member can hold this grant without also having
@@ -158,19 +160,38 @@ export function buildNavGroups({
     });
   }
 
-  if (role === "ADMIN") {
-    groups.push({
-      key: "business-tools",
-      label: labels.navBusinessTools,
-      links: [
+  // "Sales" being among this role's accessible departments already means
+  // they pass requireDepartmentAccess("SALES") — the exact same gate
+  // /sales/leads and /sales/reschedules themselves enforce for every role
+  // but Office Assistant (whose own departments are always just HR,
+  // regardless of any SALES_LEADS/CALLBACK_QUEUE area grant — see
+  // resolveUserDepartments). Always true for ADMIN (full department
+  // access by role); grant-dependent for Service Manager, same as every
+  // other department-gated page in this app — never a new permission.
+  const canOpenSalesDeptPages = departments.some((d) => d.department === "SALES");
+  // Mirrors middleware.ts's own /staff gate exactly: Admin and Service
+  // Manager are admitted unconditionally, Office Assistant only within its
+  // own STAFF_DIRECTORY grant (already surfaced via OFFICE_ASSISTANT_NAV_LINKS
+  // below), everyone else is blocked outright.
+  const canOpenStaffDirectory = role === "ADMIN" || role === "SERVICE_MANAGER";
+
+  if (role === "ADMIN" || role === "SERVICE_MANAGER") {
+    const businessToolsLinks: NavLinkItem[] = [];
+    if (role === "ADMIN") {
+      businessToolsLinks.push(
         { href: "/financials", label: labels.financials },
         { href: "/assistant", label: labels.assistant },
         { href: "/todo", label: labels.todo },
         { href: "/admin/rookie-journey", label: "Rookie Journey" },
         { href: "/owner/problem-reports", label: "Problem Reports", badge: openProblemReportCount },
-        { href: "/sales/pricing-tool", label: "Pricing Calculator" },
-      ],
-    });
+        { href: "/sales/pricing-tool", label: "Pricing Calculator" }
+      );
+    }
+    if (canOpenSalesDeptPages) businessToolsLinks.push({ href: "/sales/leads", label: "Lead Pipeline" });
+    if (canOpenStaffDirectory) businessToolsLinks.push({ href: "/staff", label: "Staff Directory" });
+    if (businessToolsLinks.length > 0) {
+      groups.push({ key: "business-tools", label: labels.navBusinessTools, links: businessToolsLinks });
+    }
   }
 
   // An Office Assistant (or a Sales Rep individually granted Training) can
@@ -223,6 +244,16 @@ export function buildNavGroups({
         href: "/time-off/review",
         label: labels.timeOffReviewHeading,
         badge: pendingTimeOffCount,
+      });
+    }
+    // Same Sales-department gate as the Business Tools links above — true
+    // for Admin always, grant-dependent (not a new permission) for Service
+    // Manager.
+    if (canOpenSalesDeptPages) {
+      managementLinks.push({
+        href: "/sales/reschedules",
+        label: "Reschedule Requests",
+        badge: openRescheduleCount,
       });
     }
     groups.push({ key: "management", label: labels.navManagement, links: managementLinks });

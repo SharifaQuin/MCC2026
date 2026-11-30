@@ -339,7 +339,7 @@ export default async function SalesPage({
             />
             <Stat label="Avg. Job Value" value={dash.averageJobValue ? money(dash.averageJobValue) : "—"} />
             <Link href="/sales/reschedules" data-testid="open-requests-card" className="block">
-              <Stat label="Open Requests" value={String(openRequests.count)} caption={formatAge(openRequests.oldestCreatedAt)} />
+              <Stat label="Reschedule Requests" value={String(openRequests.count)} caption={formatAge(openRequests.oldestCreatedAt)} />
             </Link>
             <Stat label="Won (all-time)" value={String(dash.wonCount)} />
             <Stat label="Lost (all-time)" value={String(dash.lostCount)} />
@@ -377,7 +377,7 @@ export default async function SalesPage({
               value={dash.averageJobValue ? money(dash.averageJobValue) : "—"}
             />
             <Link href="/sales/reschedules" data-testid="open-requests-card" className="block">
-              <Stat label="Open Requests" value={String(openRequests.count)} caption={formatAge(openRequests.oldestCreatedAt)} />
+              <Stat label="Reschedule Requests" value={String(openRequests.count)} caption={formatAge(openRequests.oldestCreatedAt)} />
             </Link>
             <Stat label="Won (all-time)" value={String(dash.wonCount)} />
             <Stat label="Lost (all-time)" value={String(dash.lostCount)} />
