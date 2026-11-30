@@ -56,6 +56,7 @@ export function buildNavGroups({
   grantedAreas,
   pendingApprovalCount,
   openProblemReportCount,
+  pendingTimeOffCount,
   canEditTrainingContent,
 }: {
   role: Role;
@@ -70,6 +71,7 @@ export function buildNavGroups({
   grantedAreas?: Partial<Record<PermissionArea, AreaAccessResult>>;
   pendingApprovalCount?: number;
   openProblemReportCount?: number;
+  pendingTimeOffCount?: number;
   // Settable for any role via the Permissions screen (see
   // src/lib/trainingContentAccess.ts) — independent of every role-specific
   // group above, since a member can hold this grant without also having
@@ -116,6 +118,7 @@ export function buildNavGroups({
       links: [
         { href: "/documents", label: labels.documents },
         { href: "/payroll", label: labels.payroll },
+        { href: "/time-off", label: labels.timeOff },
       ],
     });
   }
@@ -127,6 +130,7 @@ export function buildNavGroups({
       links: [
         { href: "/trainer/employees", label: labels.employees },
         { href: "/payroll", label: labels.payroll },
+        { href: "/time-off", label: labels.timeOff },
       ],
     });
   }
@@ -205,17 +209,23 @@ export function buildNavGroups({
 
   const canDecideApprovals = role === "ADMIN" || role === "SERVICE_MANAGER";
   if (canDecideApprovals) {
-    groups.push({
-      key: "management",
-      label: labels.navManagement,
-      links: [
-        {
-          href: "/recruiting/approvals",
-          label: labels.pendingApprovals,
-          badge: pendingApprovalCount,
-        },
-      ],
-    });
+    const managementLinks: NavLinkItem[] = [
+      {
+        href: "/recruiting/approvals",
+        label: labels.pendingApprovals,
+        badge: pendingApprovalCount,
+      },
+    ];
+    // Time off decisions are Owner-only (no new manager permissions), so
+    // this link is added here rather than gated on canDecideApprovals.
+    if (role === "ADMIN") {
+      managementLinks.push({
+        href: "/time-off/review",
+        label: labels.timeOffReviewHeading,
+        badge: pendingTimeOffCount,
+      });
+    }
+    groups.push({ key: "management", label: labels.navManagement, links: managementLinks });
   }
 
   // Unconditional on role — a member can hold TRAINING_CONTENT_EDIT without

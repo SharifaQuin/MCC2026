@@ -354,6 +354,9 @@ model User {
   problemReportsFiled      ProblemReport[]
   problemReportsResolved   ProblemReportResolution[]
 
+  timeOffRequests        TimeOffRequest[] @relation("TimeOffRequestEmployee")
+  timeOffRequestsDecided TimeOffRequest[] @relation("TimeOffRequestDecidedBy")
+
   @@index([role])
 }
 
@@ -3323,4 +3326,44 @@ model ProblemReportFeedback {
   createdAt    DateTime                     @default(now())
 
   @@index([reportId, createdAt])
+}
+
+enum TimeOffStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  // Cancelled by the employee themselves, only ever from PENDING — never
+  // deleted, so it stays in their own history and the owner's decided list
+  // exactly like an Approved/Declined request would.
+  CANCELLED
+}
+
+// Request tracking only — no PTO balance, pay deduction, schedule change,
+// or email notification is ever derived from this model. startDate/endDate
+// are plain calendar dates (@db.Date, no time-of-day or timezone component)
+// — see src/lib/timeOff.ts for the matching UTC-based parse/format helpers
+// that keep a submitted or displayed date from ever shifting by a day
+// depending on the viewer's own timezone.
+model TimeOffRequest {
+  id         String        @id @default(cuid())
+  employeeId String
+  employee   User          @relation("TimeOffRequestEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  startDate  DateTime      @db.Date
+  endDate    DateTime      @db.Date
+  note       String?       @db.Text
+  status     TimeOffStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+
+  // Set together, exactly once, on whichever transition actually ends the
+  // PENDING state — Approved/Declined by the owner, or Cancelled by the
+  // employee themselves. The conditional updateMany every such transition
+  // goes through (status: PENDING in its own WHERE) is what stops a stale
+  // or repeated action from overwriting an already-completed decision; see
+  // the request-level functions in src/lib/timeOff.ts.
+  decidedById String?
+  decidedBy   User?     @relation("TimeOffRequestDecidedBy", fields: [decidedById], references: [id])
+  decidedAt   DateTime?
+
+  @@index([employeeId, status])
+  @@index([status, createdAt])
 }

@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { getOnboardingDocumentsForUser } from "@/lib/onboarding";
 import { getSignedDocumentsForUser } from "@/lib/documentTemplates";
+import { t } from "@/lib/i18n";
 
 export default async function DocumentsPage() {
   const session = await getSession();
   if (!session) redirect("/login");
 
+  const labels = t(session.language);
   const [onboardingDocs, personnelDocs] = await Promise.all([
     getOnboardingDocumentsForUser(session.sub),
     getSignedDocumentsForUser(session.sub),
@@ -21,17 +23,15 @@ export default async function DocumentsPage() {
 
   return (
     <div>
-      <h1 className="mb-2 text-2xl font-semibold">Documents</h1>
+      <h1 className="mb-2 text-2xl font-semibold">{labels.documents}</h1>
       <p className="mb-6 text-sm text-neutral-500">
-        {pending.length > 0
-          ? "Please review and sign the documents below before you can start training."
-          : "You're all caught up — nothing left to sign."}
+        {pending.length > 0 ? labels.documentsIntroPending : labels.documentsIntroAllSigned}
       </p>
 
       {pending.length > 0 && (
         <div className="mb-8">
           <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-neutral-500">
-            Needs Your Signature
+            {labels.documentsNeedsSignatureHeading}
           </h2>
           <div className="space-y-3">
             {pending.map((d) => (
@@ -42,7 +42,7 @@ export default async function DocumentsPage() {
               >
                 <span className="font-medium text-neutral-900">{d.title}</span>
                 <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">
-                  Sign Now →
+                  {labels.documentsSignNow}
                 </span>
               </Link>
             ))}
@@ -53,7 +53,7 @@ export default async function DocumentsPage() {
       {signed.length > 0 && (
         <div>
           <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-neutral-500">
-            Signed
+            {labels.documentsSignedHeading}
           </h2>
           <div className="space-y-3">
             {signed.map((d) => (
@@ -64,7 +64,7 @@ export default async function DocumentsPage() {
               >
                 <span className="font-medium text-neutral-900">{d.title}</span>
                 <span className="text-xs text-neutral-500">
-                  Signed {d.signedAt ? new Date(d.signedAt).toLocaleDateString() : ""}
+                  {labels.documentsSignedPrefix} {d.signedAt ? new Date(d.signedAt).toLocaleDateString() : ""}
                 </span>
               </Link>
             ))}
@@ -73,7 +73,7 @@ export default async function DocumentsPage() {
       )}
 
       {docs.length === 0 && (
-        <p className="text-sm text-neutral-500">No documents have been assigned to you yet.</p>
+        <p className="text-sm text-neutral-500">{labels.documentsNoneAssigned}</p>
       )}
     </div>
   );
