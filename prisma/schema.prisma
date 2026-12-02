@@ -1314,6 +1314,14 @@ model SalesRevenueSnapshot {
   // cleaning price for "Cleanings Needed" (see loadSalesDashboard) — not a
   // real job/booking count from TCS.
   completedCleaningCount Int?
+  // Revenue already booked for the rest of the reporting month but not yet
+  // completed — null means not entered, read as 0 everywhere this feeds
+  // into math (never treated as "unknown" the way completedCleaningCount
+  // is). Subtracted from the goal gap in computeCleaningsNeeded, alongside
+  // this same month's own completed revenue, so "Cleanings Needed" reflects
+  // what's actually still needed rather than ignoring work already on the
+  // books.
+  expectedBookedRevenue  Float?
   enteredById            String
   enteredBy              User                  @relation(fields: [enteredById], references: [id])
   createdAt              DateTime              @default(now())
