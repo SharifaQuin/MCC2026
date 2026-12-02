@@ -20,6 +20,7 @@ export interface RevenueEntryDefaults {
   sourceAsOf: string; // "YYYY-MM-DDTHH:mm"
   status: string;
   completedCleaningCount: string; // blank means unknown, never "0"
+  expectedBookedRevenue: string; // blank means 0
 }
 
 export default function RevenueEntryForm({
@@ -37,6 +38,7 @@ export default function RevenueEntryForm({
   const [sourceAsOf, setSourceAsOf] = useState(defaults.sourceAsOf);
   const [status, setStatus] = useState(defaults.status);
   const [completedCleaningCount, setCompletedCleaningCount] = useState(defaults.completedCleaningCount);
+  const [expectedBookedRevenue, setExpectedBookedRevenue] = useState(defaults.expectedBookedRevenue);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [staleWarning, setStaleWarning] = useState<string | null>(null);
@@ -51,6 +53,7 @@ export default function RevenueEntryForm({
     formData.set("sourceAsOf", sourceAsOf);
     formData.set("status", status);
     formData.set("completedCleaningCount", completedCleaningCount);
+    formData.set("expectedBookedRevenue", expectedBookedRevenue);
     if (confirmStale) formData.set("confirmStaleAsOf", "on");
 
     startTransition(async () => {
@@ -109,6 +112,25 @@ export default function RevenueEntryForm({
           placeholder="Leave blank if unknown"
           className="mt-1 w-full rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
         />
+      </div>
+
+      <div>
+        <label htmlFor="expectedBookedRevenue" className="block text-xs font-medium text-neutral-500">
+          Expected revenue from booked jobs ($)
+        </label>
+        <div className="mt-1 flex items-center gap-1">
+          <span className="text-neutral-500">$</span>
+          <input
+            type="number"
+            id="expectedBookedRevenue"
+            min={0}
+            step="0.01"
+            value={expectedBookedRevenue}
+            onChange={(e) => setExpectedBookedRevenue(e.target.value)}
+            placeholder="0"
+            className="w-full rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
+          />
+        </div>
       </div>
 
       <div>
