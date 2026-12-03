@@ -1,7 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
-import { getSalesActuals, setSalesLabor, setSalesGoal, computeCleaningsNeeded } from "../src/lib/salesDashboard";
+import {
+  getSalesActuals,
+  setSalesLabor,
+  setSalesGoal,
+  computeCleaningsNeeded,
+  computeAverageCleaningPrice,
+} from "../src/lib/salesDashboard";
 import { businessMonthKey } from "../src/lib/timezone";
 import {
   saveRevenueSnapshot,
@@ -128,6 +134,7 @@ function validInput(monthKey: string, overrides: Partial<RawRevenueSnapshotInput
     sourceAsOf: "2026-01-15T09:00",
     status: "PROVISIONAL",
     completedCleaningCount: "",
+    expectedBookedRevenue: "",
     confirmStaleAsOf: false,
     ...overrides,
   };
@@ -368,14 +375,14 @@ test.describe("Sales revenue entry: validation and storage (direct lib calls)", 
   });
 
   test("Cleanings Needed: $19,025.05 completed revenue, 86 cleanings and a $30,000 goal needs 50 more, at roughly $221.22 average — full precision kept until rounding the final count", () => {
-    const actuals = { revenue: 19025.05, entered: true, completedCleaningCount: 86 };
+    const actuals = { revenue: 19025.05, entered: true, completedCleaningCount: 86, expectedBookedRevenue: 0 };
     const averagePrice = actuals.revenue / actuals.completedCleaningCount;
     expect(averagePrice).toBeCloseTo(221.22, 2);
     expect(computeCleaningsNeeded(30000, actuals)).toBe(50);
   });
 
   test("Cleanings Needed reads 'not enough data' (null) for a missing/zero count, zero revenue, a missing/invalid goal, or nothing entered", () => {
-    const base = { revenue: 1000, entered: true, completedCleaningCount: 10 };
+    const base = { revenue: 1000, entered: true, completedCleaningCount: 10, expectedBookedRevenue: 0 };
     expect(computeCleaningsNeeded(5000, { ...base, completedCleaningCount: null })).toBeNull();
     expect(computeCleaningsNeeded(5000, { ...base, completedCleaningCount: 0 })).toBeNull();
     expect(computeCleaningsNeeded(5000, { ...base, revenue: 0 })).toBeNull();
@@ -385,8 +392,36 @@ test.describe("Sales revenue entry: validation and storage (direct lib calls)", 
   });
 
   test("Cleanings Needed reads exactly 0 once the goal is already met or exceeded, even with no count known at all", () => {
-    expect(computeCleaningsNeeded(5000, { revenue: 5000, entered: true, completedCleaningCount: null })).toBe(0);
-    expect(computeCleaningsNeeded(5000, { revenue: 7000, entered: true, completedCleaningCount: null })).toBe(0);
+    expect(
+      computeCleaningsNeeded(5000, { revenue: 5000, entered: true, completedCleaningCount: null, expectedBookedRevenue: 0 })
+    ).toBe(0);
+    expect(
+      computeCleaningsNeeded(5000, { revenue: 7000, entered: true, completedCleaningCount: null, expectedBookedRevenue: 0 })
+    ).toBe(0);
+  });
+
+  test("Cleanings Needed subtracts expected booked revenue alongside completed revenue (December worked example: goal 30,000, completed 1,663.80 / 7 cleanings, expected 23,876.46 → 19 needed, ~$237.69 average)", () => {
+    const actuals = { revenue: 1663.8, entered: true, completedCleaningCount: 7, expectedBookedRevenue: 23876.46 };
+    const averagePrice = computeAverageCleaningPrice(actuals);
+    expect(averagePrice).toBeCloseTo(237.69, 2);
+    expect(computeCleaningsNeeded(30000, actuals)).toBe(19);
+  });
+
+  test("Cleanings Needed with expected left blank (0) behaves exactly as before the expected-revenue feature existed (same worked example without it: 120 needed)", () => {
+    const actuals = { revenue: 1663.8, entered: true, completedCleaningCount: 7, expectedBookedRevenue: 0 };
+    expect(computeCleaningsNeeded(30000, actuals)).toBe(120);
+  });
+
+  test("Cleanings Needed is never negative — expected revenue alone covering the rest of the goal reads exactly 0", () => {
+    const actuals = { revenue: 1663.8, entered: true, completedCleaningCount: 7, expectedBookedRevenue: 50000 };
+    expect(computeCleaningsNeeded(30000, actuals)).toBe(0);
+  });
+
+  test("computeAverageCleaningPrice is the single source both Cleanings Needed and the Avg. Job Value tile read from, and never falls back to quote pricing", () => {
+    expect(computeAverageCleaningPrice({ revenue: 1663.8, completedCleaningCount: 7 })).toBeCloseTo(237.69, 2);
+    expect(computeAverageCleaningPrice({ revenue: 1000, completedCleaningCount: null })).toBeNull();
+    expect(computeAverageCleaningPrice({ revenue: 1000, completedCleaningCount: 0 })).toBeNull();
+    expect(computeAverageCleaningPrice({ revenue: 0, completedCleaningCount: 10 })).toBeNull();
   });
 
   test("a nonexistent calendar date or an out-of-range/date-only source-as-of is rejected, writing neither a snapshot nor an audit entry", async () => {
@@ -870,6 +905,12 @@ test.describe.serial("Cleanings Needed rendering on /sales (current month, deskt
   function cleaningsNeededTile(page: Page) {
     return page.getByText("Cleanings Needed", { exact: true }).locator("xpath=..");
   }
+  function avgJobValueTile(page: Page) {
+    return page.getByText("Avg. Job Value", { exact: true }).locator("xpath=..");
+  }
+  function expectedBookedTile(page: Page) {
+    return page.getByText("Expected (booked)", { exact: true }).locator("xpath=..");
+  }
 
   test.beforeAll(async () => {
     const admin = await prisma.user.findFirstOrThrow({ where: { email: ADMIN_EMAIL } });
@@ -957,5 +998,98 @@ test.describe.serial("Cleanings Needed rendering on /sales (current month, deskt
     await page.goto("/sales");
     await page.waitForLoadState("networkidle");
     await expect(cleaningsNeededTile(page)).toContainText("Not enough data");
+  });
+
+  test("December worked example: expected booked revenue makes Cleanings Needed and Avg. Job Value match, and shows the Expected (booked) bubble", async ({
+    page,
+  }) => {
+    await setSalesGoal(30000);
+    const { last } = monthBoundsUtc(monthKey);
+    const coverageThrough = last.toISOString().slice(0, 10);
+    await saveRevenueSnapshot(
+      validInput(monthKey, {
+        revenue: "1663.80",
+        completedCleaningCount: "7",
+        expectedBookedRevenue: "23876.46",
+        coverage: "FULL_MONTH",
+        coverageThrough,
+        sourceAsOf: `${coverageThrough}T23:59`,
+        confirmStaleAsOf: true,
+      }),
+      adminId
+    );
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await loginAs(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await page.goto("/sales");
+    await page.waitForLoadState("networkidle");
+    await expect(cleaningsNeededTile(page)).toContainText("19");
+    await expect(avgJobValueTile(page)).toContainText("$237.69");
+    await expect(expectedBookedTile(page)).toContainText("$23,876.46");
+
+    // Blank expected revenue: behaves exactly as before this feature
+    // existed, and the bubble disappears entirely.
+    await saveRevenueSnapshot(
+      validInput(monthKey, {
+        revenue: "1663.80",
+        completedCleaningCount: "7",
+        coverage: "FULL_MONTH",
+        coverageThrough,
+        sourceAsOf: `${coverageThrough}T23:59`,
+        confirmStaleAsOf: true,
+      }),
+      adminId
+    );
+    await page.goto("/sales");
+    await page.waitForLoadState("networkidle");
+    await expect(cleaningsNeededTile(page)).toContainText("120");
+    await expect(page.getByText("Expected (booked)", { exact: true })).toHaveCount(0);
+
+    // Expected revenue alone covering the rest of the goal: 0, never negative.
+    await saveRevenueSnapshot(
+      validInput(monthKey, {
+        revenue: "1663.80",
+        completedCleaningCount: "7",
+        expectedBookedRevenue: "50000",
+        coverage: "FULL_MONTH",
+        coverageThrough,
+        sourceAsOf: `${coverageThrough}T23:59`,
+        confirmStaleAsOf: true,
+      }),
+      adminId
+    );
+    await page.goto("/sales");
+    await page.waitForLoadState("networkidle");
+    await expect(cleaningsNeededTile(page)).toContainText("0");
+  });
+
+  test("Entering completed revenue without an expected value still saves and displays as before", async ({ page }) => {
+    await setSalesGoal(30000);
+    const { last } = monthBoundsUtc(monthKey);
+    const coverageThrough = last.toISOString().slice(0, 10);
+    await saveRevenueSnapshot(
+      validInput(monthKey, {
+        revenue: "5000",
+        completedCleaningCount: "20",
+        coverage: "FULL_MONTH",
+        coverageThrough,
+        sourceAsOf: `${coverageThrough}T23:59`,
+        confirmStaleAsOf: true,
+      }),
+      adminId
+    );
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await loginAs(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await page.goto("/sales");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("$5,000.00").first()).toBeVisible();
+    await expect(page.getByText("Expected (booked)", { exact: true })).toHaveCount(0);
+
+    const entry = await getRevenueEntryForMonth(monthKey);
+    expect(entry.kind).toBe("snapshot");
+    if (entry.kind === "snapshot") {
+      expect(entry.expectedBookedRevenue).toBeNull();
+    }
   });
 });

@@ -167,6 +167,8 @@ export default async function SalesPage({
           status: revenueEntry.status,
           completedCleaningCount:
             revenueEntry.completedCleaningCount === null ? "" : String(revenueEntry.completedCleaningCount),
+          expectedBookedRevenue:
+            revenueEntry.expectedBookedRevenue === null ? "" : String(revenueEntry.expectedBookedRevenue),
         }
       : {
           revenue: revenueEntry?.kind === "legacy" ? String(revenueEntry.revenue) : "",
@@ -176,6 +178,7 @@ export default async function SalesPage({
           sourceAsOf: businessDateTimeInputValue(new Date()),
           status: "PROVISIONAL",
           completedCleaningCount: "",
+          expectedBookedRevenue: "",
         };
 
   const laborDefaultValue =
@@ -337,7 +340,13 @@ export default async function SalesPage({
               label="Win Rate"
               value={dash.winRate === null ? "—" : `${Math.round(dash.winRate * 100)}%`}
             />
-            <Stat label="Avg. Job Value" value={dash.averageJobValue ? money(dash.averageJobValue) : "—"} />
+            <Stat
+              label="Avg. Job Value"
+              value={dash.averageCleaningPrice !== null ? money(dash.averageCleaningPrice) : "Not enough data"}
+            />
+            {dash.actuals.expectedBookedRevenue > 0 && (
+              <Stat label="Expected (booked)" value={money(dash.actuals.expectedBookedRevenue)} />
+            )}
             <Link href="/sales/reschedules" data-testid="open-requests-card" className="block">
               <Stat label="Reschedule Requests" value={String(openRequests.count)} caption={formatAge(openRequests.oldestCreatedAt)} />
             </Link>
@@ -374,8 +383,11 @@ export default async function SalesPage({
             />
             <Stat
               label="Avg. Job Value"
-              value={dash.averageJobValue ? money(dash.averageJobValue) : "—"}
+              value={dash.averageCleaningPrice !== null ? money(dash.averageCleaningPrice) : "Not enough data"}
             />
+            {dash.actuals.expectedBookedRevenue > 0 && (
+              <Stat label="Expected (booked)" value={money(dash.actuals.expectedBookedRevenue)} />
+            )}
             <Link href="/sales/reschedules" data-testid="open-requests-card" className="block">
               <Stat label="Reschedule Requests" value={String(openRequests.count)} caption={formatAge(openRequests.oldestCreatedAt)} />
             </Link>

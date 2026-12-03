@@ -41,6 +41,13 @@ export interface SalesActuals {
   // any snapshot saved without one. Null for a non-admin caller, same
   // boundary as labor/profit. Never inferred or backfilled.
   completedCleaningCount: number | null;
+  // Revenue already booked for the rest of the month but not yet
+  // completed — always a definite number (0 when nothing was entered,
+  // matching the "blank means 0" convention this field saves with), never
+  // null. Visible to every caller, same as `revenue` itself — unlike
+  // labor/profit/completedCleaningCount this isn't scoped out for a
+  // non-admin caller.
+  expectedBookedRevenue: number;
 }
 
 export interface SalesDashboard {
@@ -53,6 +60,13 @@ export interface SalesDashboard {
   wonRevenueThisMonth: number;
   wonRevenueAllTime: number;
   averageJobValue: number | null;
+  // The same average completed-cleaning price computeCleaningsNeeded's own
+  // math uses (this month's completed revenue / completed cleaning count)
+  // — never the quote-based averageJobValue above. null ("not enough
+  // data") under the exact same conditions computeCleaningsNeeded itself
+  // would bail on: no count entered, a zero/negative count, or non-
+  // positive revenue. Never falls back to averageJobValue.
+  averageCleaningPrice: number | null;
   actuals: SalesActuals;
   // Revenue used for the goal tracker below: her manually-entered actual
   // revenue once she's entered one this month, otherwise the quote-based
@@ -114,10 +128,12 @@ export async function getSalesActuals(monthKey: string = businessMonthKey()): Pr
   let revenue = 0;
   let entered = false;
   let completedCleaningCount: number | null = null;
+  let expectedBookedRevenue = 0;
   if (snapshot) {
     revenue = snapshot.revenue;
     entered = true;
     completedCleaningCount = snapshot.completedCleaningCount;
+    expectedBookedRevenue = snapshot.expectedBookedRevenue ?? 0;
   } else if (legacyRow) {
     try {
       const parsed = JSON.parse(legacyRow.value) as { revenue?: number };
@@ -141,33 +157,48 @@ export async function getSalesActuals(monthKey: string = businessMonthKey()): Pr
   }
 
   const profit = labor !== null ? revenue - labor : null;
-  return { revenue, labor, profit, entered, completedCleaningCount };
+  return { revenue, labor, profit, entered, completedCleaningCount, expectedBookedRevenue };
+}
+
+// The average completed-cleaning price "Cleanings Needed" below divides
+// by, and the "Avg. job value" tile now displays directly — one shared
+// derivation so the two can never disagree. null whenever an honest
+// figure can't be derived: no count entered, a zero/negative count, or
+// non-positive revenue. Never falls back to quote pricing.
+export function computeAverageCleaningPrice(
+  actuals: Pick<SalesActuals, "revenue" | "completedCleaningCount">
+): number | null {
+  const count = actuals.completedCleaningCount;
+  if (count === null || count <= 0 || actuals.revenue <= 0) return null;
+  const averagePrice = actuals.revenue / count;
+  return Number.isFinite(averagePrice) && averagePrice > 0 ? averagePrice : null;
 }
 
 // "Cleanings Needed" is strictly derived from THIS month's own entered
-// Completed Cleaning Charges figure and its own completed-cleaning count
-// — never from won-quote pricing (that's the separate, unrelated "Avg.
+// Completed Cleaning Charges figure, its own completed-cleaning count, and
+// this same month's expected (booked but not yet completed) revenue —
+// never from won-quote pricing (that's the separate, unrelated "Avg.
 // Job Value" tile). Returns null ("not enough data") rather than guessing
 // whenever an honest estimate isn't possible: no goal set, nothing
 // entered this month, or no positive average cleaning price can be
 // derived (count missing/zero, or revenue not positive) — EXCEPT that an
-// already-met-or-exceeded goal reads as exactly 0 regardless, since no
-// average is needed to know zero more cleanings are required. Full
-// precision is kept throughout; only the final count is rounded (up).
+// already-met-or-exceeded goal (after subtracting both completed AND
+// expected booked revenue) reads as exactly 0 regardless, since no average
+// is needed to know zero more cleanings are required, and the result is
+// never negative. Full precision is kept throughout; only the final count
+// is rounded (up).
 export function computeCleaningsNeeded(
   goal: number,
-  actuals: Pick<SalesActuals, "revenue" | "entered" | "completedCleaningCount">
+  actuals: Pick<SalesActuals, "revenue" | "entered" | "completedCleaningCount" | "expectedBookedRevenue">
 ): number | null {
   if (!(goal > 0)) return null;
   if (!actuals.entered) return null;
 
-  const remaining = Math.max(goal - actuals.revenue, 0);
+  const remaining = Math.max(goal - actuals.revenue - actuals.expectedBookedRevenue, 0);
   if (remaining === 0) return 0;
 
-  const count = actuals.completedCleaningCount;
-  if (count === null || count <= 0 || actuals.revenue <= 0) return null;
-  const averagePrice = actuals.revenue / count;
-  if (!Number.isFinite(averagePrice) || averagePrice <= 0) return null;
+  const averagePrice = computeAverageCleaningPrice(actuals);
+  if (averagePrice === null) return null;
 
   return Math.ceil(remaining / averagePrice);
 }
@@ -252,6 +283,7 @@ export async function loadSalesDashboard(isAdmin: boolean = false): Promise<Sale
   const revenueTowardGoal = actuals.entered ? actuals.revenue : wonRevenueThisMonth;
   const revenueRemaining = Math.max(goal - revenueTowardGoal, 0);
   const cleaningsNeeded = computeCleaningsNeeded(goal, actuals);
+  const averageCleaningPrice = computeAverageCleaningPrice(actuals);
 
   const topOpportunities: SalesOpportunity[] = pending
     .map((q) => ({
@@ -277,6 +309,7 @@ export async function loadSalesDashboard(isAdmin: boolean = false): Promise<Sale
         profit: null,
         entered: actuals.entered,
         completedCleaningCount: null,
+        expectedBookedRevenue: actuals.expectedBookedRevenue,
       };
 
   return {
@@ -296,6 +329,7 @@ export async function loadSalesDashboard(isAdmin: boolean = false): Promise<Sale
     wonRevenueThisMonth,
     wonRevenueAllTime,
     averageJobValue,
+    averageCleaningPrice,
     actuals: scopedActuals,
     revenueTowardGoal,
     revenueRemaining,

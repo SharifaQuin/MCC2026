@@ -65,6 +65,7 @@ export async function saveRevenueSnapshotAction(formData: FormData): Promise<Sav
       sourceAsOf: String(formData.get("sourceAsOf") ?? ""),
       status: String(formData.get("status") ?? ""),
       completedCleaningCount: String(formData.get("completedCleaningCount") ?? ""),
+      expectedBookedRevenue: String(formData.get("expectedBookedRevenue") ?? ""),
       confirmStaleAsOf: formData.get("confirmStaleAsOf") === "on",
     },
     session.sub

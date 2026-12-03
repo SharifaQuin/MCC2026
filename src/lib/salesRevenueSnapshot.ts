@@ -116,6 +116,12 @@ export interface RevenueSnapshotMeta {
   // saved before this field existed, and for any save that left it blank.
   // Never inferred from `source`'s free text, never backfilled.
   completedCleaningCount: number | null;
+  // Revenue already booked for the rest of the month but not yet
+  // completed — null for a record saved before this field existed, or any
+  // save that left it blank. Unlike completedCleaningCount, blank always
+  // means 0 wherever this feeds into math (see getSalesActuals); the null
+  // here only distinguishes "never entered" for display purposes.
+  expectedBookedRevenue: number | null;
   enteredByName: string;
   updatedAt: Date;
 }
@@ -144,6 +150,7 @@ export async function getRevenueEntryForMonth(monthKey: string): Promise<Revenue
       sourceAsOf: snapshot.sourceAsOf,
       status: snapshot.status,
       completedCleaningCount: snapshot.completedCleaningCount,
+      expectedBookedRevenue: snapshot.expectedBookedRevenue,
       enteredByName: snapshot.enteredBy.name,
       updatedAt: snapshot.updatedAt,
     };
@@ -176,6 +183,10 @@ export interface RawRevenueSnapshotInput {
   // transaction as revenue, for the same reporting month, so the two can
   // never drift onto different months.
   completedCleaningCount: string;
+  // Revenue already booked for the rest of the month but not yet
+  // completed. Blank means 0 (unlike completedCleaningCount's blank-means-
+  // unknown) — saving revenue must never require this field.
+  expectedBookedRevenue: string;
   confirmStaleAsOf: boolean;
 }
 
@@ -225,6 +236,22 @@ export async function saveRevenueSnapshot(
         ok: false,
         code: "VALIDATION",
         error: "Completed cleanings count must be a whole, non-negative number, or left blank if unknown.",
+      };
+    }
+  }
+
+  // Blank means 0 — unlike completedCleaningCount, this field is never
+  // "unknown"; saving revenue must never require it. A non-blank value is
+  // still validated as a plain non-negative amount, same as revenue.
+  const expectedBookedRevenueRaw = input.expectedBookedRevenue.trim();
+  let expectedBookedRevenue: number | null = null;
+  if (expectedBookedRevenueRaw !== "") {
+    expectedBookedRevenue = parseStrictMoney(expectedBookedRevenueRaw);
+    if (expectedBookedRevenue === null) {
+      return {
+        ok: false,
+        code: "VALIDATION",
+        error: "Expected revenue from booked jobs must be a plain non-negative amount like 1234.56, or left blank.",
       };
     }
   }
@@ -366,6 +393,7 @@ export async function saveRevenueSnapshot(
     sourceAsOf: { from: existing?.sourceAsOf?.toISOString(), to: sourceAsOf.toISOString() },
     status: { from: existing?.status, to: status },
     completedCleaningCount: { from: existing?.completedCleaningCount, to: completedCleaningCount },
+    expectedBookedRevenue: { from: existing?.expectedBookedRevenue, to: expectedBookedRevenue },
   };
 
   // The snapshot write and its audit entry are one transaction — a crash
@@ -383,9 +411,20 @@ export async function saveRevenueSnapshot(
         sourceAsOf,
         status,
         completedCleaningCount,
+        expectedBookedRevenue,
         enteredById: actorId,
       },
-      update: { revenue, source, coverage, coverageThrough, sourceAsOf, status, completedCleaningCount, enteredById: actorId },
+      update: {
+        revenue,
+        source,
+        coverage,
+        coverageThrough,
+        sourceAsOf,
+        status,
+        completedCleaningCount,
+        expectedBookedRevenue,
+        enteredById: actorId,
+      },
     });
 
     // Small, owner-only change record — reporting month, old/new revenue
