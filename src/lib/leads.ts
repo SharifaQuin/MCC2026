@@ -63,6 +63,7 @@ export const LEAD_SOURCE_LABELS: Record<string, string> = {
   NEXTDOOR: "Nextdoor",
   INSTAGRAM: "Instagram",
   FACEBOOK: "Facebook",
+  GOOGLE: "Google",
   CURRENT_CLIENT: "Current Client",
   LEAVE_BEHIND_CARD: "Leave-Behind Card",
   THUMBTACK: "Thumbtack",
@@ -108,6 +109,7 @@ export function extractCityFromThumbtackAddress(address: string | null | undefin
 export const LEAD_HOW_HEARD_OPTIONS: { value: string; label: string }[] = [
   { value: "INSTAGRAM", label: "Instagram" },
   { value: "FACEBOOK", label: "Facebook" },
+  { value: "GOOGLE", label: "Google" },
   { value: "NEXTDOOR", label: "Nextdoor" },
   { value: "CURRENT_CLIENT", label: "Current Client" },
   { value: "REFERRAL", label: "Referral (friend/family)" },
