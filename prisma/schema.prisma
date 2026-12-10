@@ -2100,6 +2100,9 @@ enum LeadSource {
   // Organic/word-of-mouth awareness — distinct from FACEBOOK_ADS, which is
   // reserved for paid-campaign spend tracking.
   FACEBOOK
+  // Organic/search awareness ("How did you hear about us?" → Google) —
+  // distinct from GOOGLE_ADS, which is reserved for paid-campaign spend tracking.
+  GOOGLE
   // Repeat/existing client booking again or referring themselves for
   // another property — distinct from REFERRAL (someone else referred them).
   CURRENT_CLIENT
